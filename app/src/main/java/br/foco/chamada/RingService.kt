@@ -22,6 +22,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
@@ -64,6 +65,10 @@ class RingService : Service() {
     private var pendingSpeak: String? = null
     private var wake: PowerManager.WakeLock? = null
     private var speakerOn = false
+
+    /** O recado repete, com uma pausa curta, até a pessoa desligar. */
+    private val repeat = Runnable { if (state == "incall") playMsg() }
+    private fun scheduleRepeat() { handler.removeCallbacks(repeat); handler.postDelayed(repeat, 1500) }
 
     /** Como numa ligação: recado no fone de ouvido do celular; viva-voz só se pedir. */
     @Suppress("DEPRECATION")
@@ -217,7 +222,7 @@ class RingService : Service() {
     }
 
     private fun startRing(it: JSONObject) {
-        val ring = it.optString("ring", "classico")
+        val ring = Store.ring(this).ifBlank { it.optString("ring", "sistema") }
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -282,6 +287,7 @@ class RingService : Service() {
     }
 
     private fun stopMsg() {
+        handler.removeCallbacks(repeat)
         try { msg?.stop() } catch (e: Exception) { }
         try { msg?.release() } catch (e: Exception) { }
         msg = null
@@ -298,6 +304,7 @@ class RingService : Service() {
                 val mp = MediaPlayer()
                 mp.setAudioAttributes(voiceAttrs)
                 mp.setDataSource(file.path)
+                mp.setOnCompletionListener { if (state == "incall") scheduleRepeat() }
                 mp.prepare()
                 mp.start()
                 msg = mp
@@ -316,6 +323,12 @@ class RingService : Service() {
                     ttsReady = true
                     try { tts?.language = Locale("pt", "BR") } catch (e: Exception) { }
                     try { tts?.setAudioAttributes(voiceAttrs) } catch (e: Exception) { }
+                    tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {}
+                        override fun onDone(utteranceId: String?) { handler.post { if (state == "incall") scheduleRepeat() } }
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) {}
+                    })
                     pendingSpeak?.let { s -> tts?.speak(s, TextToSpeech.QUEUE_FLUSH, null, "msg") }
                     pendingSpeak = null
                 }

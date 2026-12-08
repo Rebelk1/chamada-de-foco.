@@ -21,6 +21,9 @@ object Store {
         return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
     }
 
+    /** Toque escolhido na aba Toque (vale para todas as chamadas). */
+    fun ring(c: Context): String = data(c).optString("ring", "")
+
     fun item(c: Context, id: String): JSONObject? = items(c).firstOrNull { it.optString("id") == id }
 
     /** Caminho do arquivo de um áudio do repertório, pelo id do áudio. */
