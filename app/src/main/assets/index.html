@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chamada de Foco</title>
+<meta name="claude:search" content="Um app de lembretes em forma de chamada telefônica para recuperar o foco. Você cadastra horários e o que deveria estar fazendo; na hora, aparece uma tela de chamada recebida com toque e vibração, e ao atender toca um áudio enviado por você ou uma mensagem falada. Parece um despertador ou um app de chamada falsa, com histórico de quantas vezes você voltou ao plano.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calmo e firme, como um amigo que liga para lembrar o combinado.
+   IDEA: a tela de chamada recebida do celular + a agenda de bolso.
+   PICTURE: a lista de chamadas com horários grandes; a tela de chamada em tela cheia.
+   COLOUR and TYPE: papel claro, tinta grafite, tomate como acento; Sora.
+   LAYOUT: coluna única calma, controles grandes para o polegar. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#14161c);--card:light-dark(#fff,#1d2029);--ink:light-dark(#1d2129,#eceae6);--mute:light-dark(#69707d,#9aa1ad);--line:light-dark(#e4dfd6,#2c303b);--acc:#e2513a;--ok:#2f9e6a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sora,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:clamp(20px,4vw,44px) 16px 60px}
+h1{font-size:clamp(30px,6vw,42px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+h2{font-size:20px;margin:0 0 12px}
+p{margin:0 0 12px}.mute{color:var(--mute);font-size:14px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.arm{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:18px 0 26px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--mute);flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 22%,transparent)}
+.arm b{display:block}.arm .grow{flex:1 1 200px}
+.perms{display:grid;gap:8px;width:100%}.perm{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.perm span{flex:1 1 180px;font-size:15px}.perm button{min-height:40px;font-size:14px}
+</style>
+<h1>Chamada de Foco</h1>
+<p class="mute">Na hora marcada, o celular "liga" para você. Atenda e ouça o seu próprio recado.</p>
+<div class="arm" id="arm">
+  <span class="dot" id="dot"></span>
+  <div class="grow"><b id="armT">Chamadas desligadas</b><span class="mute" id="armS">Toque em Ativar para o app poder tocar som.</span></div>
+  <button class="pri" id="armBtn">Ativar</button>
+</div>
+
+<style>
+.list{display:grid;gap:10px;margin-bottom:30px}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.item.off{opacity:.5}
+.tm{font-size:32px;font-weight:300;letter-spacing:-.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lb{font-weight:600}.meta{font-size:13px;color:var(--mute)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.acts button{min-height:40px;padding:0 10px;font-size:14px}
+.next{font-size:14px;color:var(--mute);margin:-4px 0 10px}
+.empty{border:1px dashed var(--line);border-radius:16px;padding:20px;text-align:center;color:var(--mute)}
+@media(max-width:480px){.item{grid-template-columns:auto minmax(0,1fr)}.acts{grid-column:1/-1;justify-content:flex-start}}
+</style>
+<h2>Suas chamadas</h2>
+<p class="next" id="next"></p>
+<div class="list" id="list"></div>
+
+<style>
+form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:14px;margin-bottom:30px}
+label{display:grid;gap:6px;font-size:14px;font-weight:600}
+input[type=time],input[type=text],select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg)}
+textarea{min-height:80px;resize:vertical}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days label{display:block;font-weight:400}
+.days input{position:absolute;opacity:0}
+.days span{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);cursor:pointer;font-size:14px}
+.days input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.days input:focus-visible+span{outline:3px solid var(--acc)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.hint{font-size:13px;font-weight:400;color:var(--mute)}
+</style>
+<style>
+.lib{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:14px;margin-bottom:30px}
+.tl{display:grid;gap:4px}
+.tr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:6px 0 10px}
+.tr .nm{flex:1 1 160px}.tr small{display:block;color:var(--mute);font-size:13px}
+.tr button{min-height:40px;padding:0 12px;font-size:14px}
+.tr input{flex:1 1 160px;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg)}
+.addt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:10px;align-items:end}
+@media(max-width:560px){.addt{grid-template-columns:minmax(0,1fr)}}
+</style>
+<h2>Meus áudios</h2>
+<div class="lib">
+  <div class="tl" id="tl"></div>
+  <div class="addt">
+    <label>Nome<input type="text" id="tName" placeholder="Ex.: Volta pro estudo" maxlength="40"></label>
+    <label>Arquivo(s) de áudio<input type="file" id="tFile" accept="audio/*" multiple></label>
+    <button class="pri" type="button" id="tAdd">Adicionar</button>
+  </div>
+  <span class="mute" id="tMsg">Grave seus recados no gravador do celular (ou salve um áudio do WhatsApp) e adicione aqui. Pode enviar vários de uma vez. Cada áudio serve como recado ao atender ou como toque.</span>
+</div>
+
+<h2 id="fTitle">Nova chamada</h2>
+<form id="f">
+  <label>Horário<input type="time" id="fTime" required value="09:00"></label>
+  <label>O que você deveria estar fazendo<input type="text" id="fLabel" placeholder="Ex.: Estudar inglês por 40 min" maxlength="80" required></label>
+  <label>Nome que aparece na chamada<input type="text" id="fName" placeholder="Ex.: Mãe, Carlos, Escritório" maxlength="30"><span class="hint">É isso que as outras pessoas veem na tela. O que você deveria fazer não aparece.</span></label>
+  <div><div style="font-size:14px;font-weight:600;margin-bottom:6px">Dias</div><div class="days" id="fDays"></div></div>
+  <label>Ao atender, tocar<span class="row"><select id="fMsg" style="flex:1 1 200px"></select><button type="button" id="fPrev" hidden>Ouvir</button></span></label>
+  <label id="wUp">Ou envie um áudio novo agora<input type="file" id="fUp" accept="audio/*"><span class="hint" id="fFileInfo">Ele entra em "Meus áudios" e já fica escolhido para este horário.</span></label>
+  <label id="wVoz">Texto que será falado<textarea id="fText" placeholder="Ei! Agora é hora de estudar inglês. Fecha o que estiver aberto e volta pro plano."></textarea><span class="hint">Sem áudio escolhido, o celular lê este texto em voz alta.</span></label>
+  <label>Toque da chamada<span class="row"><select id="fRing" style="flex:1 1 200px"></select><button type="button" id="fRPrev">Ouvir</button></span></label>
+  <div class="row"><button class="pri" type="submit" id="fSave">Salvar chamada</button><button type="button" id="fCancel" hidden>Cancelar edição</button></div>
+</form>
+
+<style>
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:8;width:min(calc(100% - 24px),440px);background:var(--ink);color:var(--bg);border-radius:16px;padding:14px;display:none;gap:10px;box-shadow:0 10px 30px #0004}
+.toast.show{display:grid}.toast b{font-weight:600}
+.toast .row button{flex:1 1 140px;border:0}.toast .g{background:var(--ok);color:#fff;font-weight:600}.toast .n{background:#ffffff26;color:inherit}
+</style>
+<div class="toast" id="toast" role="status"><b id="toastT">Voltou para o plano?</b><div class="row"><button class="g" id="tYes">Sim, voltei</button><button class="n" id="tSnz">Me liga em 10 min</button></div></div>
+
+<style>
+.log{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{font-size:28px;font-weight:600;display:block;line-height:1.1}
+.hist{font-size:14px;color:var(--mute);display:grid;gap:4px}
+details{margin-top:28px;font-size:14px;color:var(--mute)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+</style>
+<h2>Últimos 7 dias</h2>
+<div class="log" id="stats"></div>
+<div class="hist" id="hist"></div>
+<details id="webNote"><summary>Importante: como manter funcionando</summary>
+<p>Este app precisa estar <b>aberto na tela</b> para tocar. Deixe o celular carregando, com a tela sempre ligada, e esta página aberta (o app tenta impedir a tela de apagar). Se a página fechar ou o celular bloquear, a chamada não toca.</p>
+<p>Seus horários e áudios ficam salvos só neste navegador, neste aparelho.</p>
+</details>
+</div>
+
+<style>
+.call{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:max(60px,9vh) 24px max(44px,7vh);background:linear-gradient(180deg,#4b5563 0%,#2b2f36 45%,#16181c 100%);color:#fff;text-align:center;font-family:-apple-system,"SF Pro Display",Roboto,"Helvetica Neue",Sora,sans-serif}
+.call.show{display:flex}
+.av{width:96px;height:96px;border-radius:50%;background:linear-gradient(#a3a9b3,#7b818b);display:grid;place-items:center;margin:0 auto 16px;font-size:40px;font-weight:500;color:#fff}
+.cWho{font-size:34px;font-weight:400;line-height:1.1;letter-spacing:-.3px}
+.cSub{font-size:17px;opacity:.75;margin-top:8px;font-variant-numeric:tabular-nums}
+.cBtns{display:flex;gap:clamp(60px,26vw,150px)}
+.cBtns div,.grid div,.endw{display:grid;gap:8px;justify-items:center;font-size:14px}
+.round{width:76px;height:76px;border-radius:50%;border:0;display:grid;place-items:center;padding:0;min-height:0}
+.ans{background:#34c759}.dec,.end{background:#ff3b30}
+.incall{display:none;flex-direction:column;align-items:center;gap:clamp(28px,6vh,60px)}
+.grid{display:grid;grid-template-columns:repeat(3,76px);gap:22px clamp(22px,8vw,40px)}
+.grid button{background:#ffffff2e;color:#fff}.grid button.act{background:#fff;color:#111}
+.grid svg{width:30px;height:30px}
+</style>
+<div class="call" id="call" role="dialog" aria-modal="true" aria-label="Chamada">
+  <div>
+    <div class="av" id="cAv">A</div>
+    <div class="cWho" id="cWho">Contato</div>
+    <div class="cSub" id="cSub">celular</div>
+  </div>
+  <div class="cBtns" id="cBtns">
+    <div><button class="round dec" id="bDec" aria-label="Recusar"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M12 9c-3.3 0-6.3 1-8.6 2.7-.5.4-.6 1.1-.2 1.6l1.6 2c.4.5 1 .6 1.5.3l2.3-1.3c.4-.2.6-.6.6-1v-2c1.8-.5 3.8-.5 5.6 0v2c0 .4.2.8.6 1l2.3 1.3c.5.3 1.1.2 1.5-.3l1.6-2c.4-.5.3-1.2-.2-1.6C18.3 10 15.3 9 12 9z"/></svg></button>Recusar</div>
+    <div><button class="round ans" id="bAns" aria-label="Aceitar"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg></button>Aceitar</div>
+  </div>
+  <div class="incall" id="incall">
+    <div class="grid" id="grid">
+      <div><button class="round" data-t aria-label="Mudo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/></svg></button>mudo</div>
+      <div><button class="round" data-t aria-label="Teclado"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="5" r="1.7"/><circle cx="12" cy="5" r="1.7"/><circle cx="18" cy="5" r="1.7"/><circle cx="6" cy="11" r="1.7"/><circle cx="12" cy="11" r="1.7"/><circle cx="18" cy="11" r="1.7"/><circle cx="6" cy="17" r="1.7"/><circle cx="12" cy="17" r="1.7"/><circle cx="18" cy="17" r="1.7"/><circle cx="12" cy="22" r="1.4"/></svg></button>teclado</div>
+      <div><button class="round" id="bSpk" aria-label="Alto-falante"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>alto-falante</div>
+      <div><button class="round" data-t aria-label="Adicionar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>adicionar</div>
+      <div><button class="round" data-t aria-label="Vídeo"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3z"/></svg></button>vídeo</div>
+      <div><button class="round" data-t aria-label="Contatos"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6z"/></svg></button>contatos</div>
+    </div>
+    <div class="endw"><button class="round end" id="bEnd" aria-label="Encerrar"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M12 9c-3.3 0-6.3 1-8.6 2.7-.5.4-.6 1.1-.2 1.6l1.6 2c.4.5 1 .6 1.5.3l2.3-1.3c.4-.2.6-.6.6-1v-2c1.8-.5 3.8-.5 5.6 0v2c0 .4.2.8.6 1l2.3 1.3c.5.3 1.1.2 1.5-.3l1.6-2c.4-.5.3-1.2-.2-1.6C18.3 10 15.3 9 12 9z"/></svg></button></div>
+  </div>
+</div>
+
+<script>
+{
+const DN=['D','S','T','Q','Q','S','S'],DFULL=['dom','seg','ter','qua','qui','sex','sáb'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const NATIVE=!!window.Android;
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(k==='cf_items'||k==='cf_lib')syncNative()};
+function syncNative(){if(!NATIVE)return;try{Android.sync(JSON.stringify({items,lib}))}catch(e){}}
+const toB64=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]||'');fr.onerror=()=>r('');fr.readAsDataURL(b)});
+let items=ld('cf_items',null),log=ld('cf_log',[]),fired=ld('cf_fired',{}),snoozes=[];
+if(!items){items=[{id:'ex1',time:'09:00',label:'Começar o trabalho principal do dia',name:'Escritório',days:[1,2,3,4,5],mode:'voz',text:'Bom dia! Agora é hora do trabalho principal. Larga o celular e abre só o que precisa.',ring:'classico',on:true,ex:true},{id:'ex2',time:'14:00',label:'Voltar ao plano da tarde',name:'Mãe',days:[1,2,3,4,5],mode:'voz',text:'Ei, já é de tarde. Confere a sua lista: o que você está fazendo agora é o que tinha combinado?',ring:'suave',on:true,ex:true}];sv('cf_items',items)}
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+/* áudio guardado no IndexedDB */
+let db=null;
+const dbOpen=new Promise(r=>{try{const q=indexedDB.open('cf',1);q.onupgradeneeded=()=>q.result.createObjectStore('a');q.onsuccess=()=>{db=q.result;r()};q.onerror=()=>r()}catch(e){r()}});
+const putA=(k,b)=>new Promise(r=>{if(!db)return r(false);try{const t=db.transaction('a','readwrite');t.objectStore('a').put(b,k);t.oncomplete=()=>r(true);t.onerror=()=>r(false)}catch(e){r(false)}});
+const getA=k=>new Promise(r=>{if(!db)return r(null);try{const q=db.transaction('a').objectStore('a').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)}catch(e){r(null)}});
+const delA=k=>{try{db&&db.transaction('a','readwrite').objectStore('a').delete(k)}catch(e){}if(NATIVE)try{Android.deleteAudio(k)}catch(e){}};
+
+/* repertório de áudios */
+const BUILT=NATIVE?[['sistema','Toque do celular'],['classico','Clássico'],['suave','Suave'],['urgente','Urgente']]:[['classico','Clássico'],['suave','Suave'],['urgente','Urgente']];
+let lib=ld('cf_lib',null);
+if(!lib){lib=[];for(const t of ld('cf_tones',[]))lib.push({id:t.id,name:t.name,key:'tone:'+t.id});
+  for(const it of items){if(it.fileName){const id='m'+it.id;lib.push({id,name:it.fileName.replace(/\.[^.]+$/,''),key:it.id});if(it.mode==='audio')it.audio=id;if(it.ring==='meu')it.ring='a:'+id}}
+  for(const it of items){if(it.ring&&it.ring.startsWith('tone:'))it.ring='a:'+it.ring.slice(5);if(it.ring==='meu')it.ring='classico'}
+  sv('cf_lib',lib);sv('cf_items',items)}
+const LA=id=>lib.find(a=>a.id===id),urlOf=id=>{const a=LA(id);return a&&urls[a.key]};
+function fillSelects(){const m=$('fMsg').value,r=$('fRing').value;
+  $('fMsg').innerHTML='<option value="">Mensagem falada (escrever texto)</option>'+lib.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+  $('fRing').innerHTML=BUILT.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')+(lib.length?'<optgroup label="Meus áudios">'+lib.map(a=>`<option value="a:${esc(a.id)}">${esc(a.name)}</option>`).join('')+'</optgroup>':'');
+  if([...$('fMsg').options].some(o=>o.value===m))$('fMsg').value=m;if([...$('fRing').options].some(o=>o.value===r))$('fRing').value=r;msgUI()}
+function msgUI(){const a=$('fMsg').value;$('wVoz').hidden=!!a;$('fPrev').hidden=!a}
+let renaming=null;
+function renderLib(){$('tl').innerHTML=lib.length?lib.map(a=>{const n=items.filter(it=>it.audio===a.id||it.ring==='a:'+a.id).length;
+  return renaming===a.id?`<div class="tr"><input id="rnIn" value="${esc(a.name)}" maxlength="40" aria-label="Novo nome"><button type="button" data-s="${esc(a.id)}">Salvar</button></div>`
+  :`<div class="tr"><span class="nm">${esc(a.name)}<small>${urls[a.key]?(n?`usado em ${n} horário${n>1?'s':''}`:'ainda não usado'):(cached?'arquivo não encontrado neste aparelho':'carregando…')}</small></span><button type="button" data-p="${esc(a.id)}">Ouvir</button><button type="button" data-r="${esc(a.id)}">Renomear</button><button type="button" data-d="${esc(a.id)}" aria-label="Apagar áudio">✕</button></div>`}).join(''):'<div class="mute">Nenhum áudio ainda. Adicione o primeiro abaixo.</div>';fillSelects()}
+let pvBtn=null;
+function preview(u,btn){if(pvBtn){const was=pvBtn;stopPreview();if(was===btn)return}
+  if(!u){$('tMsg').textContent='Esse arquivo não está neste aparelho. Apague e envie de novo.';return}
+  A.msg.src=u;A.msg.loop=false;A.msg.onended=stopPreview;pvBtn=btn;btn.dataset.t0=btn.textContent;btn.textContent='Parar';A.msg.play().catch(()=>{stopPreview();$('tMsg').textContent='Este navegador não conseguiu tocar esse formato. Tente MP3.'})}
+function stopPreview(){try{A.msg.pause()}catch(e){}if(pvBtn){pvBtn.textContent=pvBtn.dataset.t0||'Ouvir';pvBtn=null}}
+$('tl').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.p)preview(urlOf(b.dataset.p),b);
+  if(b.dataset.r){renaming=b.dataset.r;renderLib();const i=$('rnIn');i.focus();i.select();i.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();$('tl').querySelector('[data-s]').click()}}}
+  if(b.dataset.s){const a=LA(b.dataset.s),v=$('rnIn').value.trim();if(a&&v)a.name=v.slice(0,40);renaming=null;sv('cf_lib',lib);renderLib();render()}
+  if(b.dataset.d){const a=LA(b.dataset.d);if(!a)return;stopPreview();lib=lib.filter(x=>x!==a);delA(a.key);
+    items.forEach(it=>{if(it.audio===a.id){it.audio='';it.mode='voz'}if(it.ring==='a:'+a.id)it.ring='classico'});
+    sv('cf_lib',lib);sv('cf_items',items);$('tMsg').textContent=`"${a.name}" apagado. Os horários que usavam esse áudio voltaram para a mensagem falada ou o toque clássico.`;renderLib();render()}};
+async function addAudios(files,name){await dbOpen;const out=[];
+  for(const [i,f] of [...files].entries()){const id='a'+Date.now()+i,key='aud:'+id;
+    if(!await putA(key,f))return out;await cacheOne(key);
+    if(NATIVE){const b64=await toB64(f);let ok=false;try{ok=Android.saveAudio(key,b64)}catch(e){}if(!ok){delA(key);return out}}
+    const a={id,key,name:((files.length===1&&name)||f.name.replace(/\.[^.]+$/,'')).slice(0,40)};lib.push(a);out.push(a)}
+  sv('cf_lib',lib);renderLib();return out}
+$('tAdd').onclick=async()=>{const fs=$('tFile').files;if(!fs.length){$('tMsg').textContent='Escolha um ou mais arquivos de áudio primeiro.';return}
+  const added=await addAudios(fs,$('tName').value.trim());
+  $('tMsg').textContent=added.length===fs.length?(added.length===1?`"${added[0].name}" adicionado.`:`${added.length} áudios adicionados.`)+' Escolha nos seus horários em "Ao atender, tocar".':'Não consegui salvar algum áudio neste navegador.';
+  $('tName').value='';$('tFile').value=''};
+
+/* ativar */
+let ctx=null,armed=false,wake=null;
+async function keepAwake(){try{wake=await navigator.wakeLock.request('screen')}catch(e){wake=null}}
+document.addEventListener('visibilitychange',()=>{if(armed&&document.visibilityState==='visible')keepAwake()});
+$('armBtn').onclick=async()=>{
+  if(armed){armed=false;try{wake&&wake.release()}catch(e){}}
+  else{try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();await ctx.resume()}catch(e){}
+    try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}
+    unlock();armed=true;keepAwake()}
+  paintArm()};
+function paintArm(){$('dot').classList.toggle('on',armed);$('armT').textContent=armed?'Chamadas ativas':'Chamadas desligadas';
+  $('armS').textContent=armed?'Deixe esta página aberta e a tela ligada.':'Toque em Ativar para o app poder tocar som.';$('armBtn').textContent=armed?'Desativar':'Ativar';$('armBtn').classList.toggle('pri',!armed)}
+
+/* lista */
+function nextFire(){const now=new Date();let best=null;
+  for(const it of items){if(!it.on||!it.days.length)continue;const[h,m]=it.time.split(':').map(Number);
+    for(let k=0;k<8;k++){const d=new Date(now);d.setDate(d.getDate()+k);d.setHours(h,m,0,0);if(d>now&&it.days.includes(d.getDay())){if(!best||d<best.d)best={d,it};break}}}
+  return best}
+function render(){
+  if(NATIVE){try{log=JSON.parse(Android.getLog())||[]}catch(e){}}
+  const s=[...items].sort((a,b)=>a.time.localeCompare(b.time));
+  $('list').innerHTML=s.length?s.map(it=>`<div class="item${it.on?'':' off'}"><div class="tm">${esc(it.time)}</div><div><div class="lb">${esc(it.label)}</div><div class="meta">${it.days.length===7?'todo dia':it.days.map(d=>DFULL[d]).join(', ')||'nenhum dia'} · ${it.audio?(LA(it.audio)?'recado: '+esc(LA(it.audio).name):'áudio apagado, escolha outro'):'mensagem falada'}${it.ex?' · exemplo, edite à vontade':''}</div></div><div class="acts"><button data-a="test" data-id="${esc(it.id)}">Testar</button><button data-a="tog" data-id="${esc(it.id)}">${it.on?'Pausar':'Ligar'}</button><button data-a="edit" data-id="${esc(it.id)}">Editar</button><button data-a="del" data-id="${esc(it.id)}" aria-label="Apagar">✕</button></div></div>`).join(''):'<div class="empty">Nenhuma chamada ainda. Crie a primeira abaixo.</div>';
+  const n=nextFire();$('next').textContent=n?`Próxima: ${n.it.label} — ${DFULL[n.d.getDay()]} às ${n.it.time}`:'';
+  const wk=Date.now()-7*864e5,L=log.filter(x=>x.t>wk),back=L.filter(x=>x.r==='voltei').length,snz=L.filter(x=>x.r==='adiou').length;
+  $('stats').innerHTML=[[L.length,'chamadas'],[back,'voltei ao plano'],[snz,'adiadas']].map(([v,l])=>`<div class="stat"><b>${v}</b><span class="mute">${l}</span></div>`).join('');
+  $('hist').innerHTML=L.slice(-6).reverse().map(x=>{const d=new Date(x.t);return `<div>${DFULL[d.getDay()]} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} · ${esc(x.l)} — ${x.r==='voltei'?'voltou ao plano':x.r==='adiou'?'adiou':'atendeu'}</div>`}).join('')||'<div>Sem registros ainda.</div>'}
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const it=items.find(x=>x.id===b.dataset.id);if(!it)return;
+  if(b.dataset.a==='test'){stopPreview();if(NATIVE){try{Android.test(it.id)}catch(e){}}else{unlock();ring(it,true)}}
+  if(b.dataset.a==='tog'){it.on=!it.on;sv('cf_items',items);render()}
+  if(b.dataset.a==='del'){items=items.filter(x=>x!==it);sv('cf_items',items);renderLib();render()}
+  if(b.dataset.a==='edit')loadForm(it)};
+
+/* formulário */
+let editing=null;
+$('fDays').innerHTML=DN.map((d,i)=>`<label><input type="checkbox" value="${i}" ${i>0&&i<6?'checked':''}><span title="${DFULL[i]}">${d}</span></label>`).join('');
+$('fMsg').onchange=()=>{stopPreview();msgUI()};
+$('fPrev').onclick=()=>preview(urlOf($('fMsg').value),$('fPrev'));
+let rpT=null;
+$('fRPrev').onclick=()=>{stopPreview();if(rpT){clearTimeout(rpT);rpT=null;stopRing();$('fRPrev').textContent='Ouvir';return}
+  unlock();startRing({ring:$('fRing').value});$('fRPrev').textContent='Parar';rpT=setTimeout(()=>{rpT=null;stopRing();$('fRPrev').textContent='Ouvir'},7000)};
+$('fUp').onchange=async()=>{const f=$('fUp').files;if(!f.length)return;const a=await addAudios(f,'');$('fUp').value='';
+  if(a.length){$('fMsg').value=a[0].id;msgUI();$('fFileInfo').textContent=`"${a[0].name}" adicionado a Meus áudios e escolhido.`}else $('fFileInfo').textContent='Não consegui salvar o áudio neste navegador.'};
+function loadForm(it){editing=it;$('fTitle').textContent='Editar chamada';$('fTime').value=it.time;$('fLabel').value=it.label;$('fText').value=it.text||'';$('fName').value=it.name||'';
+  [...$('fDays').querySelectorAll('input')].forEach(c=>c.checked=it.days.includes(+c.value));
+  $('fMsg').value=LA(it.audio)?it.audio:'';$('fRing').value=[...$('fRing').options].some(o=>o.value===it.ring)?it.ring:'classico';msgUI();
+  $('fCancel').hidden=false;$('f').scrollIntoView({behavior:'smooth'})}
+function resetForm(){editing=null;$('f').reset();$('fTitle').textContent='Nova chamada';$('fCancel').hidden=true;$('fMsg').value='';$('fRing').value='classico';msgUI();
+  [...$('fDays').querySelectorAll('input')].forEach(c=>c.checked=c.value>0&&c.value<6);$('fFileInfo').textContent='Ele entra em "Meus áudios" e já fica escolhido para este horário.'}
+$('fCancel').onclick=resetForm;
+$('f').onsubmit=e=>{e.preventDefault();stopPreview();
+  const it=editing||{id:'c'+Date.now(),on:true};
+  it.time=$('fTime').value;it.label=$('fLabel').value.trim();it.text=$('fText').value.trim();it.ring=$('fRing').value;it.name=$('fName').value.trim()||'Celular';
+  it.audio=$('fMsg').value;it.mode=it.audio?'audio':'voz';delete it.ex;delete it.fileName;
+  it.days=[...$('fDays').querySelectorAll('input:checked')].map(c=>+c.value);
+  if(!editing)items.push(it);sv('cf_items',items);resetForm();renderLib();render()};
+
+/* toque */
+function ensureCtx(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}}
+const PAT={classico:{f:[440,480],on:.4,gap:.2,rep:2,pause:1.8},suave:{f:[523,659,784],on:.25,gap:.05,rep:1,pause:1.6,seq:true},urgente:{f:[880,660],on:.15,gap:.08,rep:4,pause:.7,seq:true}};
+let ringT=null,cur=null;
+/* dois players fixos, destravados num toque do usuário: assim o celular deixa tocar depois */
+const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+const A={ring:new Audio(),msg:new Audio()},urls={};
+function unlock(){ensureCtx();for(const el of [A.ring,A.msg]){if(el.src&&el.src.startsWith('blob:'))continue;try{el.src=SIL;el.play().catch(()=>{})}catch(e){}}}
+async function cacheOne(k){const b=await getA(k);if(b){if(urls[k])URL.revokeObjectURL(urls[k]);urls[k]=URL.createObjectURL(b)}}
+let cached=false;
+async function cacheAll(){await dbOpen;for(const a of lib)await cacheOne(a.key);cached=true;renderLib();render()}
+function beepCycle(p){if(!ctx)return;let t=ctx.currentTime+.05;
+  for(let r=0;r<p.rep;r++){const fs=p.seq?p.f:[p.f];for(const fr of fs){const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.25,t+.02);g.gain.setValueAtTime(.25,t+p.on-.03);g.gain.linearRampToValueAtTime(0,t+p.on);g.connect(ctx.destination);
+    [].concat(fr).forEach(fq=>{const o=ctx.createOscillator();o.type='sine';o.frequency.value=fq;o.connect(g);o.start(t);o.stop(t+p.on)});t+=p.on+p.gap}}
+  return (t-ctx.currentTime+p.pause)*1000}
+function startRing(it){stopRing();
+  const u=it.ring&&it.ring.startsWith('a:')&&urlOf(it.ring.slice(2));
+  if(u){A.ring.src=u;A.ring.loop=true;A.ring.play().then(()=>{try{navigator.vibrate&&navigator.vibrate([600,300,600,300,600,300,600])}catch(e){}}).catch(()=>beeps(it));return}
+  beeps(it)}
+function beeps(it){ensureCtx();const p=PAT[it.ring]||PAT.classico;const loop=()=>{const ms=beepCycle(p)||2000;try{navigator.vibrate&&navigator.vibrate([600,300,600])}catch(e){}ringT=setTimeout(loop,ms)};loop()}
+function stopRing(){clearTimeout(ringT);ringT=null;try{A.ring.pause()}catch(e){}try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}}
+let missT=null;
+let clk=null;
+function ring(it,test){cur={it,test};const nm=it.name||'Celular';$('cWho').textContent=nm;$('cAv').textContent=nm.trim().charAt(0).toUpperCase()||'C';$('cSub').textContent='celular';
+  clearInterval(clk);$('toast').classList.remove('show');$('cBtns').style.display='flex';$('incall').style.display='none';$('bSpk').classList.remove('act');document.querySelectorAll('#grid [data-t]').forEach(b=>b.classList.remove('act'));$('call').classList.add('show');startRing(it);
+  clearTimeout(missT);missT=setTimeout(()=>{if($('cBtns').style.display!=='none'){stopRing();snooze(5);close('adiou')}},90000)}
+function speak(it){try{const u=new SpeechSynthesisUtterance(it.text||('Hora de: '+it.label+'. Volta para o plano.'));u.lang='pt-BR';u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
+function playMsg(){const it=cur.it;try{speechSynthesis.cancel()}catch(e){}try{A.msg.pause()}catch(e){}
+  const u=it.audio&&urlOf(it.audio);
+  if(u){A.msg.src=u;A.msg.loop=false;A.msg.play().catch(()=>speak(it));return}
+  speak(it)}
+$('bAns').onclick=()=>{stopRing();stopPreview();clearTimeout(missT);$('cBtns').style.display='none';$('incall').style.display='flex';
+  const t0=Date.now(),f=()=>{const s=Math.floor((Date.now()-t0)/1000);$('cSub').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};f();clearInterval(clk);clk=setInterval(f,1000);playMsg()};
+$('grid').onclick=e=>{const b=e.target.closest('[data-t]');if(b)b.classList.toggle('act')};
+$('bSpk').onclick=()=>{$('bSpk').classList.toggle('act');playMsg()};
+function snooze(min){if(cur&&!cur.test)snoozes.push({at:Date.now()+min*6e4,id:cur.it.id})}
+function close(r){clearInterval(clk);stopRing();try{speechSynthesis.cancel()}catch(e){}try{A.msg.pause()}catch(e){}
+  if(cur&&!cur.test){log.push({t:Date.now(),l:cur.it.label,r});log=log.slice(-200);sv('cf_log',log)}
+  cur=null;$('call').classList.remove('show');render()}
+$('bDec').onclick=()=>{snooze(5);close('adiou')};
+let lastIt=null;
+$('bEnd').onclick=()=>{const c=cur;close('atendeu');if(c&&!c.test){lastIt=c.it;$('toastT').textContent='Voltou para: '+c.it.label+'?';$('toast').classList.add('show')}};
+const lastLog=r=>{const L=log[log.length-1];if(L&&L.r==='atendeu'){L.r=r;sv('cf_log',log)}$('toast').classList.remove('show');render()};
+$('tYes').onclick=()=>lastLog('voltei');
+$('tSnz').onclick=()=>{if(lastIt)snoozes.push({at:Date.now()+10*6e4,id:lastIt.id});lastLog('adiou')};
+
+/* relógio */
+function tick(){const now=new Date(),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'),dk=today();
+  if(NATIVE||!armed||cur)return;
+  const sn=snoozes.findIndex(s=>s.at<=Date.now());if(sn>-1){const s=snoozes.splice(sn,1)[0],it=items.find(x=>x.id===s.id);if(it){ring(it,false);return}}
+  for(const it of items){const key=it.id+'|'+dk+'|'+it.time;if(it.on&&it.time===hm&&it.days.includes(now.getDay())&&!fired[key]){fired={[key]:1,...Object.fromEntries(Object.entries(fired).slice(0,50))};sv('cf_fired',fired);ring(it,false);return}}}
+setInterval(tick,5000);setInterval(render,60000);
+const PERMS=[['notif','Notificações','Permitir'],['exact','Alarmes no horário exato','Permitir'],['full','Chamada em tela cheia (tela bloqueada)','Permitir'],['battery','Não economizar bateria neste app (recomendado)','Ajustar']];
+function paintPerms(){if(!NATIVE)return;let p={};try{p=JSON.parse(Android.perms())}catch(e){}
+  const miss=PERMS.filter(([k])=>p[k]===false),must=miss.filter(([k])=>k!=='battery');
+  $('arm').innerHTML=`<span class="dot${must.length?'':' on'}"></span><div class="grow"><b>${must.length?'Falta liberar algumas permissões':'Pronto: as chamadas tocam mesmo com o celular bloqueado'}</b><span class="mute">${must.length?'Sem elas a chamada pode não tocar na hora.':'Pode fechar o app. Ele liga no horário marcado.'}</span></div>`+
+    (miss.length?`<div class="perms">${miss.map(([k,n,b])=>`<div class="perm"><span>${n}</span><button class="${k==='battery'?'':'pri'}" data-perm="${k}">${b}</button></div>`).join('')}</div>`:'')}
+if(NATIVE){$('arm').onclick=e=>{const b=e.target.closest('[data-perm]');if(b)try{Android.openPerm(b.dataset.perm)}catch(x){}};$('webNote').hidden=true;
+  document.querySelector('.wrap>p.mute').textContent='Na hora marcada, o celular "liga" para você, mesmo bloqueado. Atenda e ouça o seu próprio recado.'}
+window.onNative=()=>{paintPerms();render()};
+if(NATIVE)paintPerms();else paintArm();
+renderLib();resetForm();render();cacheAll();syncNative();
+}
+</script>
+</body>
