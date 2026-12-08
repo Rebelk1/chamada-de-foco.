@@ -2,6 +2,8 @@ package br.foco.chamada
 
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
+import android.media.AudioManager
+import android.os.PowerManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -30,6 +32,22 @@ class CallActivity : ComponentActivity() {
     private var id = ""
     private var test = false
     private var answerNow = false
+    private var prox: PowerManager.WakeLock? = null
+
+    /** Apaga a tela quando o celular encosta no rosto, como numa ligação. */
+    private fun proximity(on: Boolean) {
+        try {
+            if (on) {
+                val pm = getSystemService(PowerManager::class.java)
+                if (prox == null && pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
+                    prox = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "foco:prox")
+                }
+                prox?.let { if (!it.isHeld) it.acquire(30 * 60_000L) }
+            } else {
+                prox?.let { if (it.isHeld) it.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY) }
+            }
+        } catch (e: Exception) { }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,6 +61,7 @@ class CallActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        volumeControlStream = AudioManager.STREAM_VOICE_CALL
         readIntent()
 
         val loader = WebViewAssetLoader.Builder()
@@ -88,6 +107,7 @@ class CallActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        proximity(false)
         if (current?.get() === this) current = null
         super.onDestroy()
     }
@@ -105,7 +125,16 @@ class CallActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun answer() { RingService.send(this@CallActivity, RingService.ANSWER) }
+        fun answer() {
+            RingService.send(this@CallActivity, RingService.ANSWER)
+            runOnUiThread { proximity(true) }
+        }
+
+        @JavascriptInterface
+        fun speaker(on: Boolean) {
+            RingService.send(this@CallActivity, RingService.SPEAKER, on)
+            runOnUiThread { proximity(!on) }
+        }
 
         @JavascriptInterface
         fun replay() { RingService.send(this@CallActivity, RingService.REPLAY) }
@@ -117,7 +146,10 @@ class CallActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun end() { RingService.send(this@CallActivity, RingService.END) }
+        fun end() {
+            RingService.send(this@CallActivity, RingService.END)
+            runOnUiThread { proximity(false) }
+        }
 
         /** Depois de desligar: "voltei" ou "adiou" (me liga em 10 min). */
         @JavascriptInterface

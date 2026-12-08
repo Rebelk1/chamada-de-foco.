@@ -56,7 +56,7 @@ button{font:inherit;cursor:pointer}
 <script>
 {
 const $=id=>document.getElementById(id);
-const C=window.Call||{info:()=>JSON.stringify({name:'Mãe',label:'Estudar inglês',answer:false}),answer(){},replay(){},decline(){},end(){},result(){}};
+const C=window.Call||{info:()=>JSON.stringify({name:'Mãe',label:'Estudar inglês',answer:false}),answer(){},speaker(){},replay(){},decline(){},end(){},result(){}};
 let info={};try{info=JSON.parse(C.info())}catch(e){}
 const nm=info.name||'Celular';
 $('cWho').textContent=nm;$('cAv').textContent=(nm.trim().charAt(0)||'C').toUpperCase();$('cSub').textContent='celular';
@@ -72,7 +72,7 @@ window.answer=answer;
 $('bAns').onclick=answer;
 $('bDec').onclick=()=>C.decline();
 $('grid').onclick=e=>{const b=e.target.closest('[data-t]');if(b)b.classList.toggle('act')};
-$('bSpk').onclick=()=>{$('bSpk').classList.toggle('act');C.replay()};
+$('bSpk').onclick=()=>{const on=$('bSpk').classList.toggle('act');try{C.speaker(on)}catch(e){}};
 $('bEnd').onclick=()=>{clearInterval(clk);C.end();$('incall').style.display='none';$('cSub').textContent='chamada encerrada';after.style.display='flex'};
 $('aY').onclick=()=>C.result('voltei');
 $('aS').onclick=()=>C.result('adiou');

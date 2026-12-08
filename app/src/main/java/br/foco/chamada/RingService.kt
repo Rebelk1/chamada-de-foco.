@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
@@ -36,15 +38,16 @@ class RingService : Service() {
         const val REPLAY = "REPLAY"
         const val DECLINE = "DECLINE"
         const val END = "END"
+        const val SPEAKER = "SPEAKER"
 
         fun start(c: Context, id: String, test: Boolean) {
             val i = Intent(c, RingService::class.java).setAction(START).putExtra("id", id).putExtra("test", test)
             ContextCompat.startForegroundService(c, i)
         }
 
-        fun send(c: Context, action: String) {
+        fun send(c: Context, action: String, on: Boolean = false) {
             try {
-                c.startService(Intent(c, RingService::class.java).setAction(action))
+                c.startService(Intent(c, RingService::class.java).setAction(action).putExtra("on", on))
             } catch (e: Exception) { }
         }
 
@@ -60,6 +63,45 @@ class RingService : Service() {
     private var ttsReady = false
     private var pendingSpeak: String? = null
     private var wake: PowerManager.WakeLock? = null
+    private var speakerOn = false
+
+    /** Como numa ligação: recado no fone de ouvido do celular; viva-voz só se pedir. */
+    @Suppress("DEPRECATION")
+    private fun route() {
+        val am = getSystemService(AudioManager::class.java) ?: return
+        try {
+            am.mode = AudioManager.MODE_IN_COMMUNICATION
+            if (Build.VERSION.SDK_INT >= 31) {
+                val want = if (speakerOn) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                val devs = am.availableCommunicationDevices
+                val headset = devs.firstOrNull {
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET || it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                        (Build.VERSION.SDK_INT >= 33 && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
+                }
+                val dev = if (!speakerOn && headset != null) headset else devs.firstOrNull { it.type == want }
+                if (dev != null) am.setCommunicationDevice(dev)
+            } else {
+                am.isSpeakerphoneOn = speakerOn
+            }
+        } catch (e: Exception) { }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resetRoute() {
+        val am = getSystemService(AudioManager::class.java) ?: return
+        try {
+            if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
+            else am.isSpeakerphoneOn = false
+            am.mode = AudioManager.MODE_NORMAL
+        } catch (e: Exception) { }
+    }
+
+    private val voiceAttrs: AudioAttributes
+        get() = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
 
     private val missed = Runnable {
         if (state == "ringing") {
@@ -87,6 +129,7 @@ class RingService : Service() {
                 item = it
                 test = intent.getBooleanExtra("test", false)
                 state = "ringing"
+                speakerOn = false
                 goForeground(it)
                 try {
                     val pm = getSystemService(PowerManager::class.java)
@@ -104,6 +147,10 @@ class RingService : Service() {
                 playMsg()
             }
             REPLAY -> playMsg()
+            SPEAKER -> {
+                speakerOn = intent.getBooleanExtra("on", false)
+                route()
+            }
             DECLINE -> {
                 handler.removeCallbacks(missed)
                 stopRing(); stopMsg()
@@ -244,16 +291,12 @@ class RingService : Service() {
     private fun playMsg() {
         val it = item ?: return
         stopMsg()
+        route()
         val file = Store.libFile(this, it.optString("audio"))
         if (file != null) {
             try {
                 val mp = MediaPlayer()
-                mp.setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
+                mp.setAudioAttributes(voiceAttrs)
                 mp.setDataSource(file.path)
                 mp.prepare()
                 mp.start()
@@ -272,6 +315,7 @@ class RingService : Service() {
                 if (status == TextToSpeech.SUCCESS) {
                     ttsReady = true
                     try { tts?.language = Locale("pt", "BR") } catch (e: Exception) { }
+                    try { tts?.setAudioAttributes(voiceAttrs) } catch (e: Exception) { }
                     pendingSpeak?.let { s -> tts?.speak(s, TextToSpeech.QUEUE_FLUSH, null, "msg") }
                     pendingSpeak = null
                 }
@@ -284,6 +328,7 @@ class RingService : Service() {
     }
 
     private fun finish() {
+        resetRoute()
         state = "idle"
         handler.removeCallbacks(missed)
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
@@ -294,6 +339,7 @@ class RingService : Service() {
         state = "idle"
         handler.removeCallbacks(missed)
         stopRing(); stopMsg()
+        resetRoute()
         try { tts?.shutdown() } catch (e: Exception) { }
         tts = null
         try { wake?.let { if (it.isHeld) it.release() } } catch (e: Exception) { }
