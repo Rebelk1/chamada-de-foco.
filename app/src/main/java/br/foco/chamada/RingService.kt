@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -65,6 +66,29 @@ class RingService : Service() {
     private var pendingSpeak: String? = null
     private var wake: PowerManager.WakeLock? = null
     private var speakerOn = false
+    private var focus: AudioFocusRequest? = null
+
+    /** Pausa a música/vídeo da Alta Performance enquanto a chamada toca; ela volta sozinha depois. */
+    private fun takeFocus() {
+        val am = getSystemService(AudioManager::class.java) ?: return
+        try {
+            val f = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                ).build()
+            am.requestAudioFocus(f)
+            focus = f
+        } catch (e: Exception) { }
+    }
+
+    private fun dropFocus() {
+        val am = getSystemService(AudioManager::class.java) ?: return
+        try { focus?.let { am.abandonAudioFocusRequest(it) } } catch (e: Exception) { }
+        focus = null
+    }
 
     /** O recado repete, com uma pausa curta, até a pessoa desligar. */
     private val repeat = Runnable { if (state == "incall") playMsg() }
@@ -136,6 +160,7 @@ class RingService : Service() {
                 state = "ringing"
                 speakerOn = false
                 goForeground(it)
+                takeFocus()
                 try {
                     val pm = getSystemService(PowerManager::class.java)
                     wake?.let { w -> if (w.isHeld) w.release() }
@@ -342,6 +367,7 @@ class RingService : Service() {
 
     private fun finish() {
         resetRoute()
+        dropFocus()
         state = "idle"
         handler.removeCallbacks(missed)
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
@@ -353,6 +379,7 @@ class RingService : Service() {
         handler.removeCallbacks(missed)
         stopRing(); stopMsg()
         resetRoute()
+        dropFocus()
         try { tts?.shutdown() } catch (e: Exception) { }
         tts = null
         try { wake?.let { if (it.isHeld) it.release() } } catch (e: Exception) { }

@@ -57,6 +57,7 @@ input[type=time],input[type=text],select,textarea{width:100%;min-height:44px;bor
   <button role="tab" data-tab="horarios">Horários</button>
   <button role="tab" data-tab="toque">Toque</button>
   <button role="tab" data-tab="historico">Histórico</button>
+  <button role="tab" data-tab="hp" class="hpTab">Alta Performance</button>
 </nav>
 
 <style>
@@ -146,6 +147,85 @@ details{margin-top:28px;font-size:14px;color:var(--mute)}summary{cursor:pointer;
   <h2>Últimos 7 dias</h2>
   <div class="log" id="stats"></div>
   <div class="hist" id="hist"></div>
+</section>
+<style>
+.tabs button.hpTab[aria-selected=true]{background:#d1121f;color:#fff}
+.tabs button.hpTab{color:#c4111d;font-weight:600}
+.hp-hero{position:relative;overflow:hidden;background:radial-gradient(130% 100% at 0% 0%,#ff4040 0%,#d1121f 42%,#6f050e 100%);color:#fff;border-radius:22px;padding:20px;display:grid;gap:12px;box-shadow:0 18px 40px #a00d1840;margin-bottom:22px}
+.hp-hero::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:28px solid #ffffff14;pointer-events:none}
+.hp-top{display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
+.hp-kick{display:block;font-size:13px;font-weight:600;opacity:.8}
+.hp-title{display:block;font-size:clamp(22px,5.4vw,30px);line-height:1.1;font-weight:700;margin-top:4px;overflow-wrap:anywhere}
+.hp-sub{display:block;font-size:14px;opacity:.8;margin-top:4px}
+.hp-eq{display:flex;gap:4px;align-items:flex-end;height:34px;flex:none}
+.hp-eq i{width:6px;border-radius:3px;background:#fff;height:8px;opacity:.85}
+.hp-hero.on .hp-eq i{animation:eq .9s ease-in-out infinite alternate}
+.hp-eq i:nth-child(2){animation-delay:.2s!important}.hp-eq i:nth-child(3){animation-delay:.45s!important}.hp-eq i:nth-child(4){animation-delay:.1s!important}
+@keyframes eq{from{height:6px}to{height:32px}}
+.hp-vid{border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9}
+.hp-vid video{width:100%;height:100%;display:block}
+.hp-seek{width:100%;accent-color:#fff;height:28px;margin:0}
+.hp-times{display:flex;justify-content:space-between;font-size:13px;opacity:.85;font-variant-numeric:tabular-nums;margin-top:-6px}
+.hp-ctl{display:flex;align-items:center;justify-content:space-between;gap:6px;max-width:380px;width:100%;margin:0 auto}
+.hp-ctl button{width:48px;height:48px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center;position:relative}
+.hp-ctl button.on{background:#ffffff2e}
+.hp-ctl button svg{width:26px;height:26px}
+.hp-ctl .big{width:72px;height:72px;background:#fff;color:#c4111d;box-shadow:0 8px 20px #0004}
+.hp-ctl .big svg{width:34px;height:34px}
+.hp-ctl .one{position:absolute;font-size:10px;font-weight:700;right:9px;top:9px}
+.hp-row2{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.hp-row2 button,.hp-row2 select{min-height:40px;border-radius:999px;border:1px solid #ffffff55;background:#ffffff1f;color:#fff;font-size:14px;padding:0 14px}
+.hp-row2 select{width:auto;flex:none}.hp-row2 select option{color:#111}
+.hp-lib{display:grid;gap:12px;margin-bottom:22px}
+.hp-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.hp-head h2{margin:0}
+.hp-seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
+.hp-seg button{min-height:36px;border:0;border-radius:999px;background:transparent;font-size:14px;padding:0 14px}
+.hp-seg button.sel{background:#d1121f;color:#fff;font-weight:600}
+.hp-add{background:#d1121f;border-color:#d1121f;color:#fff;font-weight:600;width:100%}
+.hp-list{display:grid;gap:8px}
+.hp-it{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.hp-it.cur{border-color:#d1121f;box-shadow:inset 4px 0 0 #d1121f}
+.hp-ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,#d1121f 14%,transparent);color:#d1121f}
+.hp-ic svg{width:22px;height:22px}
+.hp-nm{font-weight:600;overflow-wrap:anywhere;line-height:1.3}.hp-meta{font-size:13px;color:var(--mute)}
+.hp-acts{display:flex;gap:6px}
+.hp-acts button{min-height:40px;padding:0 10px;font-size:14px}
+.hp-acts .pl{background:#d1121f;border-color:#d1121f;color:#fff;width:44px;padding:0;display:grid;place-items:center}
+.hp-acts .pl svg{width:18px;height:18px}
+.hp-it input[type=text]{grid-column:2/4}
+@media(max-width:420px){.hp-it{grid-template-columns:44px minmax(0,1fr)}.hp-acts{grid-column:1/-1;justify-content:flex-end}}
+</style>
+<section id="p-hp" role="tabpanel" hidden>
+  <div class="hp-hero" id="hpHero">
+    <div class="hp-top">
+      <div><span class="hp-kick">Alta Performance</span><span class="hp-title" id="hpTitle">Nada tocando</span><span class="hp-sub" id="hpSub">Escolha um áudio ou vídeo na biblioteca abaixo.</span></div>
+      <div class="hp-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="hp-vid" id="hpVid" hidden></div>
+    <input class="hp-seek" type="range" id="hpSeek" min="0" max="1000" value="0" aria-label="Posição">
+    <div class="hp-times"><span id="hpPos">0:00</span><span id="hpDur">0:00</span></div>
+    <div class="hp-ctl">
+      <button id="hpShuf" aria-label="Aleatório" title="Aleatório"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+      <button id="hpPrev" aria-label="Anterior"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button class="big" id="hpPlay" aria-label="Tocar"><svg viewBox="0 0 24 24" fill="currentColor" id="hpPlayIc"><path d="M8 5v14l11-7z"/></svg></button>
+      <button id="hpNext" aria-label="Próximo"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <button id="hpRep" aria-label="Repetir" title="Repetir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span class="one" id="hpRep1" hidden>1</span></button>
+    </div>
+    <div class="hp-row2">
+      <select id="hpSpeed" aria-label="Velocidade"><option value="0.75">0,75×</option><option value="1" selected>1× velocidade</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="1.75">1,75×</option><option value="2">2×</option></select>
+      <button id="hpFull" hidden>Assistir em tela cheia</button>
+      <button id="hpStop">Parar</button>
+    </div>
+  </div>
+  <div class="hp-lib">
+    <div class="hp-head"><h2>Biblioteca</h2><div class="hp-seg" id="hpSeg"><button data-f="all" class="sel">Tudo</button><button data-f="audio">Áudios</button><button data-f="video">Vídeos</button></div></div>
+    <button class="hp-add" id="hpAdd">Adicionar áudios e vídeos</button>
+    <input type="file" id="hpFile" accept="audio/*,video/*" multiple hidden>
+    <span class="mute" id="hpMsg"></span>
+    <div class="hp-list" id="hpList"></div>
+    <span class="mute" id="hpNote">Continua tocando com a tela bloqueada. Os controles aparecem na notificação e na tela de bloqueio. Quando uma chamada de foco toca, o player pausa e volta sozinho depois.</span>
+  </div>
 </section>
 <details id="webNote"><summary>Importante: como manter funcionando</summary>
 <p>Esta versão precisa estar <b>aberta na tela</b> para tocar. Deixe o celular carregando, com a tela sempre ligada, e esta página aberta. Se a página fechar ou o celular bloquear, a chamada não toca.</p>
@@ -281,9 +361,9 @@ $('modal').onclick=e=>{if(e.target===$('modal'))mClose(false)};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('modal').classList.contains('show'))mClose(false)});
 
 /* ---------- abas ---------- */
-const TABS=['horarios','toque','historico'];
+const TABS=['horarios','toque','historico','hp'];
 function showTab(t){if(!TABS.includes(t))t='horarios';TABS.forEach(x=>{$('p-'+x).hidden=x!==t});
-  [...$('tabs').children].forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));try{localStorage.setItem('cf_tab',JSON.stringify(t))}catch(e){}stopPreview()}
+  [...$('tabs').children].forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));if(t==='hp'&&window.hpRefresh)hpRefresh();try{localStorage.setItem('cf_tab',JSON.stringify(t))}catch(e){}stopPreview()}
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){showTab(b.dataset.tab);window.scrollTo({top:0})}};
 
 /* ---------- players ---------- */
@@ -440,9 +520,96 @@ function tick(){if(NATIVE||!armed||cur)return;const now=new Date(),hm=String(now
   for(const it of items){const key=it.id+'|'+dk+'|'+it.time;if(it.on&&it.time===hm&&it.days.includes(now.getDay())&&!fired[key]){fired={[key]:1,...Object.fromEntries(Object.entries(fired).slice(0,50))};sv('cf_fired',fired);ring1(it,false);return}}}
 setInterval(tick,5000);setInterval(()=>{renderList();renderHist()},60000);
 
-window.onNative=()=>{paintPerms();renderHist()};
+
+/* ---------- Alta Performance ---------- */
+const fmt=ms=>{if(!(ms>0))return '0:00';const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60,ss=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${ss}`:`${m}:${ss}`};
+const IC={audio:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 3v12.5a3.5 3.5 0 1 1-2-3.16V7.3L10 9v8.5a3.5 3.5 0 1 1-2-3.16V5.5z"/></svg>',
+  video:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M17 10l5-3v10l-5-3z"/></svg>',
+  play:'<path d="M8 5v14l11-7z"/>',pause:'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>'};
+const vEl=document.createElement('video');vEl.playsInline=true;vEl.preload='metadata';
+const WEB={st:{id:'',repeat:0,shuffle:false,speed:1},list:ld('cf_media',[]),urls:{},
+  save(){sv('cf_media',this.list)},
+  async url(e){if(this.urls[e.id])return this.urls[e.id];await dbOpen;const b=await getA('med:'+e.id);if(!b)return '';return this.urls[e.id]=URL.createObjectURL(b)},
+  async play(id){const e=this.list.find(x=>x.id===id);if(!e)return;
+    if(this.st.id===id&&vEl.src){if(vEl.paused){if(vEl.ended)vEl.currentTime=0;vEl.play().catch(()=>{})}else vEl.pause();return}
+    const u=await this.url(e);if(!u){$('hpMsg').textContent=`"${e.name}" não está mais neste navegador. Apague e adicione de novo.`;return}
+    this.st.id=id;vEl.src=u;vEl.playbackRate=this.st.speed;vEl.play().catch(()=>{})},
+  order(){return this.list.map(x=>x.id)},
+  step(dir,auto){const o=this.order();if(!o.length)return;let i=o.indexOf(this.st.id);
+    if(this.st.shuffle&&o.length>1){let j;do{j=Math.floor(Math.random()*o.length)}while(j===i);return this.play(o[j])}
+    i+=dir;if(i>=o.length){if(this.st.repeat===2||!auto)i=0;else{vEl.pause();return}}if(i<0)i=this.st.repeat===2?o.length-1:0;
+    this.st.id='';this.play(o[i])},
+  state(){const e=this.list.find(x=>x.id===this.st.id);return {id:this.st.id,title:e?e.name:'',playing:!vEl.paused&&!vEl.ended,pos:vEl.currentTime*1000||0,dur:isFinite(vEl.duration)?vEl.duration*1000:(e?e.ms:-1),repeat:this.st.repeat,shuffle:this.st.shuffle,speed:this.st.speed,count:this.list.length}}};
+vEl.onended=()=>{if(WEB.st.repeat===1){vEl.currentTime=0;vEl.play().catch(()=>{})}else WEB.step(1,true)};
+const MEDIA=NATIVE?{
+  list:()=>{try{return JSON.parse(Android.mediaList())||[]}catch(e){return []}},
+  pick:()=>{try{Android.mediaPick()}catch(e){}},
+  remove:id=>{try{Android.mediaRemove(id)}catch(e){}},rename:(id,n)=>{try{Android.mediaRename(id,n)}catch(e){}},
+  play:id=>Android.playerPlay(id),toggle:()=>Android.playerToggle(),next:()=>Android.playerNext(),prev:()=>Android.playerPrev(),
+  seek:ms=>Android.playerSeek(ms),repeat:m=>Android.playerRepeat(m),shuffle:b=>Android.playerShuffle(b),speed:s=>Android.playerSpeed(s),stop:()=>Android.playerStop(),
+  state:()=>{try{return JSON.parse(Android.playerState())||{}}catch(e){return {}}},full:()=>Android.openVideo()
+}:{
+  list:()=>WEB.list,pick:()=>$('hpFile').click(),
+  remove:id=>{if(WEB.st.id===id){vEl.pause();vEl.removeAttribute('src');vEl.load();WEB.st.id=''}delA('med:'+id);if(WEB.urls[id]){URL.revokeObjectURL(WEB.urls[id]);delete WEB.urls[id]}WEB.list=WEB.list.filter(x=>x.id!==id);WEB.save()},
+  rename:(id,n)=>{const e=WEB.list.find(x=>x.id===id);if(e){e.name=n;WEB.save()}},
+  play:id=>WEB.play(id),toggle:()=>{if(!WEB.st.id){const o=WEB.order();if(o.length)WEB.play(o[0]);return}WEB.play(WEB.st.id)},next:()=>WEB.step(1,false),prev:()=>{if(vEl.currentTime>3)vEl.currentTime=0;else WEB.step(-1,false)},
+  seek:ms=>{vEl.currentTime=ms/1000},repeat:m=>{WEB.st.repeat=m},shuffle:b=>{WEB.st.shuffle=b},speed:s=>{WEB.st.speed=s;vEl.playbackRate=s},
+  stop:()=>{vEl.pause();vEl.removeAttribute('src');vEl.load();WEB.st.id=''},state:()=>WEB.state(),
+  full:()=>{try{(vEl.requestFullscreen||vEl.webkitRequestFullscreen).call(vEl)}catch(e){}}};
+$('hpVid').appendChild(vEl);
+let hpFilter='all',hpRen=null,hpLast='';
+function hpList(){const all=MEDIA.list(),L=hpFilter==='all'?all:all.filter(e=>e.kind===hpFilter),st=MEDIA.state();
+  $('hpList').innerHTML=L.length?L.map(e=>hpRen===e.id
+    ?`<div class="hp-it"><span class="hp-ic">${IC[e.kind]||IC.audio}</span><input type="text" id="hpRnIn" value="${esc(e.name)}" maxlength="60" aria-label="Novo nome"><div class="hp-acts" style="grid-column:1/-1;justify-content:flex-end"><button data-hs="${esc(e.id)}">Salvar</button></div></div>`
+    :`<div class="hp-it${st.id===e.id?' cur':''}"><span class="hp-ic">${IC[e.kind]||IC.audio}</span><div><div class="hp-nm">${esc(e.name)}</div><div class="hp-meta">${e.kind==='video'?'Vídeo':'Áudio'} · ${fmt(e.ms)}${st.id===e.id?(st.playing?' · tocando agora':' · pausado'):''}</div></div><div class="hp-acts"><button class="pl" data-hp="${esc(e.id)}" aria-label="${st.id===e.id&&st.playing?'Pausar':'Tocar'}"><svg viewBox="0 0 24 24" fill="currentColor">${st.id===e.id&&st.playing?IC.pause:IC.play}</svg></button><button data-hr="${esc(e.id)}">Renomear</button><button data-hd="${esc(e.id)}" aria-label="Apagar">✕</button></div></div>`).join('')
+    :`<div class="empty">${all.length?'Nada nesta categoria.':'Sua biblioteca está vazia. Toque em "Adicionar áudios e vídeos".'}</div>`}
+let seeking=false;
+function hpHero(){const st=MEDIA.state(),all=MEDIA.list(),e=all.find(x=>x.id===st.id);
+  const has=!!st.id&&!!e;$('hpHero').classList.toggle('on',!!st.playing);
+  $('hpTitle').textContent=has?e.name:(st.title||'Nada tocando');
+  $('hpSub').textContent=has?(e.kind==='video'?'Vídeo':'Áudio')+(st.buffering?' · carregando…':st.playing?' · tocando':' · pausado'):'Escolha um áudio ou vídeo na biblioteca abaixo.';
+  const dur=st.dur>0?st.dur:(e?e.ms:0);$('hpDur').textContent=fmt(dur);
+  if(!seeking){$('hpPos').textContent=fmt(st.pos);$('hpSeek').value=dur>0?Math.round(1000*Math.min(1,(st.pos||0)/dur)):0}
+  $('hpPlayIc').innerHTML=st.playing?IC.pause:IC.play;$('hpPlay').setAttribute('aria-label',st.playing?'Pausar':'Tocar');
+  $('hpShuf').classList.toggle('on',!!st.shuffle);$('hpRep').classList.toggle('on',(st.repeat|0)>0);$('hpRep1').hidden=(st.repeat|0)!==1;
+  $('hpRep').setAttribute('aria-label',['Repetir: desligado','Repetir: esta faixa','Repetir: todas'][st.repeat|0]);
+  const isV=has&&e.kind==='video';$('hpFull').hidden=!isV;$('hpVid').hidden=NATIVE||!isV;
+  if(document.activeElement!==$('hpSpeed')&&st.speed)$('hpSpeed').value=String(+st.speed);
+  const sig=st.id+'|'+!!st.playing;if(sig!==hpLast){hpLast=sig;if(!hpRen)hpList()}}
+$('hpPlay').onclick=()=>{const st=MEDIA.state();if(!st.id||!st.count){const L=MEDIA.list();if(L.length)MEDIA.play(L[0].id);else $('hpMsg').textContent='Adicione um áudio ou vídeo primeiro.'}else MEDIA.toggle();setTimeout(hpHero,150)};
+$('hpNext').onclick=()=>{MEDIA.next();setTimeout(hpHero,200)};
+$('hpPrev').onclick=()=>{MEDIA.prev();setTimeout(hpHero,200)};
+$('hpShuf').onclick=()=>{MEDIA.shuffle(!MEDIA.state().shuffle);setTimeout(hpHero,150)};
+$('hpRep').onclick=()=>{MEDIA.repeat(((MEDIA.state().repeat|0)+1)%3);setTimeout(hpHero,150)};
+$('hpSpeed').onchange=()=>MEDIA.speed(+$('hpSpeed').value);
+$('hpFull').onclick=()=>MEDIA.full();
+$('hpStop').onclick=()=>{MEDIA.stop();setTimeout(hpHero,150)};
+$('hpSeek').oninput=()=>{seeking=true;const st=MEDIA.state(),e=MEDIA.list().find(x=>x.id===st.id),dur=st.dur>0?st.dur:(e?e.ms:0);$('hpPos').textContent=fmt(dur*$('hpSeek').value/1000)};
+$('hpSeek').onchange=()=>{const st=MEDIA.state(),e=MEDIA.list().find(x=>x.id===st.id),dur=st.dur>0?st.dur:(e?e.ms:0);if(dur>0)MEDIA.seek(dur*$('hpSeek').value/1000);seeking=false;setTimeout(hpHero,200)};
+$('hpSeg').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;hpFilter=b.dataset.f;[...$('hpSeg').children].forEach(x=>x.classList.toggle('sel',x===b));hpList()};
+$('hpAdd').onclick=()=>{$('hpMsg').textContent=NATIVE?'Escolha um ou mais arquivos…':'';MEDIA.pick()};
+window.onMedia=r=>{const n=r&&r.added|0,er=(r&&r.errors)||[];$('hpMsg').textContent=(n?(n===1?'1 arquivo adicionado. ':n+' arquivos adicionados. '):(er.length?'':'Nenhum arquivo escolhido.'))+er.join(' ');hpList();hpHero()};
+$('hpFile').onchange=async()=>{const fs=[...$('hpFile').files];$('hpFile').value='';if(!fs.length)return;await dbOpen;let n=0;const er=[];
+  for(const f of fs){const nm=f.name.replace(/\.[^.]{1,5}$/,'').slice(0,60);if(!f.size){er.push(`"${nm}": arquivo vazio.`);continue}
+    const u=URL.createObjectURL(f),probe=document.createElement(f.type.startsWith('video')?'video':'audio');
+    const ms=await new Promise(r=>{const t=setTimeout(()=>r(-1),15000);probe.onloadedmetadata=()=>{clearTimeout(t);r(isFinite(probe.duration)?probe.duration*1000:0)};probe.onerror=()=>{clearTimeout(t);r(-1)};probe.preload='metadata';probe.src=u});
+    URL.revokeObjectURL(u);if(ms<0){er.push(`"${nm}": este navegador não consegue tocar este formato.`);continue}
+    const id='w'+Date.now()+n;if(!await putA('med:'+id,f)){er.push(`"${nm}": não consegui guardar.`);continue}
+    WEB.list.push({id,name:nm,kind:f.type.startsWith('video')?'video':'audio',ms});n++}
+  WEB.save();window.onMedia({added:n,errors:er})};
+$('hpList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.hp){MEDIA.play(b.dataset.hp);setTimeout(hpHero,200);return}
+  if(b.dataset.hr){hpRen=b.dataset.hr;hpList();const i=$('hpRnIn');i.focus();i.select();i.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();$('hpList').querySelector('[data-hs]').click()}};return}
+  if(b.dataset.hs){const v=$('hpRnIn').value.trim();if(v)MEDIA.rename(b.dataset.hs,v.slice(0,60));hpRen=null;hpList();return}
+  if(b.dataset.hd){const it=MEDIA.list().find(x=>x.id===b.dataset.hd);if(!it)return;
+    if(await ask(`Apagar "${it.name}" da biblioteca?`,NATIVE?'O arquivo continua no seu celular; ele só sai desta lista.':'O arquivo será apagado deste navegador.')){MEDIA.remove(it.id);$('hpMsg').textContent=`"${it.name}" saiu da biblioteca.`;hpList();hpHero()}}};
+setInterval(()=>{if(!$('p-hp').hidden)hpHero()},500);
+
+window.hpRefresh=()=>{hpLast='';hpList();hpHero()};
+window.showTabExt=t=>showTab(t);
+window.onNative=()=>{paintPerms();renderHist();if(!$('p-hp').hidden)hpRefresh()};
 if(NATIVE)paintPerms();else paintArm();
-showTab(ld('cf_tab','horarios'));resetForm();renderAll();
+let t0='';if(NATIVE){try{t0=Android.initialTab()}catch(e){}}showTab(t0||ld('cf_tab','horarios'));resetForm();renderAll();
 ready=true;syncNative();cacheAll();
 }
 </script>
