@@ -246,12 +246,28 @@ const urls={};let cached=false;
 async function cacheOne(k){const b=await getA(k);if(b){if(urls[k])URL.revokeObjectURL(urls[k]);urls[k]=URL.createObjectURL(b)}}
 async function cacheAll(){await dbOpen;for(const a of lib)await cacheOne(a.key);cached=true;renderAll()}
 const urlOf=id=>{const a=LA(id);return a&&urls[a.key]};
-async function addAudios(files,name,kind){await dbOpen;const out=[];
-  for(const [i,f] of [...files].entries()){const id='a'+Date.now()+i,key='aud:'+id;
-    if(!await putA(key,f))return out;await cacheOne(key);
-    if(NATIVE){const b64=await toB64(f);let ok=false;try{ok=Android.saveAudio(key,b64)}catch(e){}if(!ok){delA(key);return out}}
-    const a={id,key,kind,name:((files.length===1&&name)||f.name.replace(/\.[^.]+$/,'')).slice(0,40)};lib.push(a);out.push(a)}
+/* confere se o arquivo pode mesmo ser tocado antes de guardar */
+const chk={};
+function checkNative(key){if(!NATIVE)return 1;if(chk[key]===undefined){try{chk[key]=Android.checkAudio(key)}catch(e){chk[key]=1}}return chk[key]}
+async function decodeMs(ab){try{ensureCtx();if(!ctx)return 1;const buf=await Promise.race([ctx.decodeAudioData(ab.slice(0)),new Promise((_,r)=>setTimeout(()=>r(0),8000))]);return Math.round(buf.duration*1000)}catch(e){return -1}}
+const secs=ms=>ms>0?(ms<60000?Math.max(1,Math.round(ms/1000))+' s':Math.floor(ms/60000)+' min '+String(Math.round(ms/1000)%60).padStart(2,'0')+' s'):'';
+let addErrs=[];
+async function addAudios(files,name,kind){await dbOpen;const out=[];addErrs=[];
+  for(const [i,f] of [...files].entries()){const id='a'+Date.now()+i,key='aud:'+id,nm=((files.length===1&&name)||f.name.replace(/\.[^.]+$/,'')).slice(0,40);
+    let ab=null;try{ab=await f.arrayBuffer()}catch(e){}
+    if(!ab||!ab.byteLength){addErrs.push(`"${nm}": o celular entregou o arquivo vazio. Isso acontece com arquivos que estão só na nuvem (Drive, WhatsApp). Baixe para o celular e escolha de novo.`);continue}
+    const blob=new Blob([ab],{type:f.type||'audio/mpeg'});
+    let ms=0;
+    if(NATIVE){let ok=false;try{ok=Android.saveAudio(key,await toB64(blob))}catch(e){}
+      if(!ok){addErrs.push(`"${nm}": não consegui guardar o arquivo no app.`);continue}
+      try{ms=Android.checkAudio(key)}catch(e){ms=1}chk[key]=ms;
+      if(ms<=0){try{Android.deleteAudio(key)}catch(e){}addErrs.push(`"${nm}": o celular não consegue tocar este arquivo. Tente gravar de novo ou converter para MP3.`);continue}}
+    else{ms=await decodeMs(ab);if(ms<0){addErrs.push(`"${nm}": este navegador não consegue tocar este formato. Tente MP3.`);continue}}
+    if(!await putA(key,blob)){if(NATIVE)try{Android.deleteAudio(key)}catch(e){}addErrs.push(`"${nm}": não consegui guardar o arquivo.`);continue}
+    await cacheOne(key);
+    const a={id,key,kind,name:nm,ms};lib.push(a);out.push(a)}
   sv('cf_lib',lib);return out}
+const errTxt=()=>addErrs.join(' ');
 function removeAudio(a){lib=lib.filter(x=>x!==a);if(!lib.some(x=>x.key===a.key))delA(a.key);
   items.forEach(it=>{if(it.audio===a.id)it.audio=''});if(ring==='a:'+a.id){ring=NATIVE?'sistema':'classico';sv('cf_ring',ring)}
   sv('cf_lib',lib);sv('cf_items',items)}
@@ -331,7 +347,7 @@ $('list').onclick=async e=>{const b=e.target.closest('button');if(!b)return;cons
 let renaming=null;
 function libRows(list,emptyTxt,usage){return list.length?list.map(a=>renaming===a.id
   ?`<div class="tr"><input type="text" id="rnIn" value="${esc(a.name)}" maxlength="40" aria-label="Novo nome"><button type="button" data-s="${esc(a.id)}">Salvar</button></div>`
-  :`<div class="tr"><span class="nm">${esc(a.name)}<small>${urls[a.key]?usage(a):(cached?'arquivo não encontrado neste aparelho':'carregando…')}</small></span><button type="button" data-p="${esc(a.id)}">Ouvir</button><button type="button" data-r="${esc(a.id)}">Renomear</button><button type="button" data-d="${esc(a.id)}" aria-label="Apagar">✕</button></div>`).join(''):`<div class="mute">${emptyTxt}</div>`}
+  :`<div class="tr"><span class="nm">${esc(a.name)}<small>${checkNative(a.key)<=0?'⚠ este arquivo não toca no app. Apague e envie de novo':urls[a.key]?(a.ms>0?secs(a.ms)+' · ':'')+usage(a):(cached?'arquivo não encontrado neste aparelho':'carregando…')}</small></span><button type="button" data-p="${esc(a.id)}">Ouvir</button><button type="button" data-r="${esc(a.id)}">Renomear</button><button type="button" data-d="${esc(a.id)}" aria-label="Apagar">✕</button></div>`).join(''):`<div class="mute">${emptyTxt}</div>`}
 function renderRecados(){$('rl').innerHTML=libRows(recados(),'Nenhum recado ainda. Adicione o primeiro abaixo.',a=>{const n=items.filter(it=>it.audio===a.id).length;return n?`usado em ${n} horário${n>1?'s':''}`:'ainda não usado'});fillMsg()}
 async function libClick(e,box,msgEl){const b=e.target.closest('button');if(!b)return;
   if(b.dataset.p){preview('msg',b.dataset.p,b,msgEl);return}
@@ -345,7 +361,7 @@ async function libClick(e,box,msgEl){const b=e.target.closest('button');if(!b)re
 $('rl').onclick=e=>libClick(e,$('rl'),$('rMsg'));
 $('rAdd').onclick=async()=>{const fs=$('rFile').files;if(!fs.length){$('rMsg').textContent='Escolha um ou mais arquivos de áudio primeiro.';return}
   const added=await addAudios(fs,$('rName').value.trim(),'recado');
-  $('rMsg').textContent=added.length===fs.length?(added.length===1?`"${added[0].name}" adicionado.`:`${added.length} recados adicionados.`)+' Escolha em cada horário, no campo "Recado ao atender".':'Não consegui salvar algum áudio neste aparelho.';
+  $('rMsg').textContent=(added.length?(added.length===1?`"${added[0].name}" adicionado.`:`${added.length} recados adicionados.`)+' Escolha em cada horário, no campo "Recado ao atender". ':'')+errTxt();
   $('rName').value='';$('rFile').value='';renderAll()};
 
 /* ---------- formulário ---------- */
@@ -357,7 +373,7 @@ function msgUI(){const a=$('fMsg').value;$('wVoz').hidden=!!a;$('fPrev').hidden=
 $('fMsg').onchange=()=>{stopPreview();msgUI()};
 $('fPrev').onclick=()=>preview('msg',$('fMsg').value,$('fPrev'),$('fFileInfo'));
 $('fUp').onchange=async()=>{const f=$('fUp').files;if(!f.length)return;const a=await addAudios(f,'','recado');$('fUp').value='';renderAll();
-  if(a.length){$('fMsg').value=a[0].id;msgUI();$('fFileInfo').textContent=`"${a[0].name}" adicionado a Meus recados e escolhido.`}else $('fFileInfo').textContent='Não consegui salvar o áudio neste aparelho.'};
+  if(a.length){$('fMsg').value=a[0].id;msgUI();$('fFileInfo').textContent=`"${a[0].name}" adicionado a Meus recados e escolhido.`}else $('fFileInfo').textContent=errTxt()||'Não consegui salvar o áudio neste aparelho.'};
 function loadForm(it){editing=it;$('fTitle').textContent='Editar chamada';$('fTime').value=it.time;$('fLabel').value=it.label;$('fText').value=it.text||'';$('fName').value=it.name||'';
   [...$('fDays').querySelectorAll('input')].forEach(c=>c.checked=it.days.includes(+c.value));
   $('fMsg').value=LA(it.audio)?it.audio:'';msgUI();$('fCancel').hidden=false;$('f').scrollIntoView({behavior:'smooth'})}
@@ -376,7 +392,7 @@ const BUILT=(NATIVE?[['sistema','Toque do celular','o mesmo das suas ligações'
 let customOpen=false;
 function renderToque(){const opt=(val,name,sub,custom)=>`<div class="tr"><label class="pick"><input type="radio" name="ring" value="${esc(val)}" ${ring===val?'checked':''}><span>${esc(name)}<small>${esc(sub)}</small></span></label><button type="button" data-tp="${esc(val)}">Ouvir</button>${custom?`<button type="button" data-r="${esc(custom.id)}">Renomear</button><button type="button" data-d="${esc(custom.id)}" aria-label="Apagar toque">✕</button>`:''}</div>`;
   $('tl').innerHTML=BUILT.map(([v,n,s])=>opt(v,n,s)).join('')+
-    toques().map(a=>renaming===a.id?`<div class="tr"><input type="text" id="rnIn" value="${esc(a.name)}" maxlength="40" aria-label="Novo nome"><button type="button" data-s="${esc(a.id)}">Salvar</button></div>`:opt('a:'+a.id,a.name,urls[a.key]?'seu som':(cached?'arquivo não encontrado':'carregando…'),a)).join('')+
+    toques().map(a=>renaming===a.id?`<div class="tr"><input type="text" id="rnIn" value="${esc(a.name)}" maxlength="40" aria-label="Novo nome"><button type="button" data-s="${esc(a.id)}">Salvar</button></div>`:opt('a:'+a.id,a.name,checkNative(a.key)<=0?'⚠ este arquivo não toca no app. Apague e envie de novo':urls[a.key]?'seu som'+(a.ms>0?' · '+secs(a.ms):''):(cached?'arquivo não encontrado':'carregando…'),a)).join('')+
     `<div class="tr"><label class="pick"><input type="radio" name="ring" value="__custom" ${customOpen?'checked':''}><span>Personalizar…<small>enviar um som seu para usar como toque</small></span></label></div>`;
   $('custom').hidden=!customOpen}
 $('tl').onchange=e=>{const v=e.target.value;if(!v)return;if(v==='__custom'){customOpen=true;renderToque();$('tFile').focus();return}
@@ -384,7 +400,7 @@ $('tl').onchange=e=>{const v=e.target.value;if(!v)return;if(v==='__custom'){cust
 $('tl').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tp){preview('ring',b.dataset.tp,b,$('tMsg'));return}libClick(e,$('tl'),$('tMsg'))};
 $('tAdd').onclick=async()=>{const f=$('tFile').files;if(!f.length){$('tMsg').textContent='Escolha um arquivo de som primeiro.';return}
   const a=await addAudios(f,$('tName').value.trim(),'toque');
-  if(!a.length){$('tMsg').textContent='Não consegui salvar o som neste aparelho.';return}
+  if(!a.length){$('tMsg').textContent=errTxt()||'Não consegui salvar o som neste aparelho.';return}
   ring='a:'+a[0].id;customOpen=false;sv('cf_ring',ring);$('tName').value='';$('tFile').value='';$('tMsg').textContent=`"${a[0].name}" agora é o toque das suas chamadas.`;renderToque()};
 
 /* ---------- histórico ---------- */

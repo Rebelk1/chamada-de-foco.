@@ -146,6 +146,23 @@ class MainActivity : ComponentActivity() {
             true
         } catch (e: Exception) { false }
 
+        /** Duração em ms se o Android consegue tocar o arquivo; 0 ou menos se não consegue. */
+        @JavascriptInterface
+        fun checkAudio(key: String): Int {
+            val f = Store.audioFile(this@MainActivity, key)
+            if (!f.exists() || f.length() == 0L) return -2
+            val mp = android.media.MediaPlayer()
+            return try {
+                mp.setDataSource(f.path)
+                mp.prepare()
+                maxOf(1, mp.duration)
+            } catch (e: Exception) {
+                -1
+            } finally {
+                try { mp.release() } catch (x: Exception) { }
+            }
+        }
+
         @JavascriptInterface
         fun hasAudio(key: String): Boolean = Store.audioFile(this@MainActivity, key).let { it.exists() && it.length() > 0 }
 
